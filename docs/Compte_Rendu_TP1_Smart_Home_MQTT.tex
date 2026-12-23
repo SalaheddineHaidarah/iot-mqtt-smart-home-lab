@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+\geometry{margin=2cm}
+\definecolor{navy}{HTML}{1F4E79}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Transmission Sécurisée des Données (2) | TP 1 — Smart Home \& MQTT}
+\cfoot{\small Haidarah Salaheddine — ISMAGI Rabat | Page \thepage}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large\bfseries\color{navy} ISMAGI — RABAT\par}
+  \vspace{0.3cm}
+  {\large Cycle Ingénieur — Cybersécurité \& Cloud Computing\par}
+  \vspace{2cm}
+  {\large\bfseries TRANSMISSION SÉCURISÉE DES DONNÉES (2)\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries\color{navy} COMPTE RENDU DE TP 1\par}
+  \vspace{0.4cm}
+  {\LARGE\bfseries Smart Home \& Protocole MQTT\par}
+  \vspace{1.8cm}
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Réalisé par} & Haidarah Salaheddine \\
+    \textbf{Simulateur} & Cisco Packet Tracer 9.0.1 \\
+    \textbf{Fichier de simulation} & \texttt{TP1\_Smart\_Home\_MQTT.pkt} \\
+    \textbf{Date} & Décembre 2026 \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+\end{titlepage}
+
+\section{Scénario et objectifs}
+Mme Amina souhaite contrôler à distance les équipements de sa maison et détecter automatiquement les dangers.
+Les objectifs de ce TP consistent à configurer un réseau Wi-Fi sécurisé (WPA2-PSK/AES), définir le plan d'adressage IPv4 et DHCP, enregistrer et automatiser les objets IoT sur la Home Gateway, puis déployer un Broker MQTT authentifié (port 1883) pour expérimenter les échanges Publish/Subscribe et l'abonnement générique \texttt{maison/\#}.
+
+\section{Architecture réseau et matériel}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Équipement} & \textbf{Modèle PT} & \textbf{Interface} & \textbf{Rôle} \\
+\midrule
+Home-Gateway & Home Gateway & LAN + Wi-Fi & Passerelle, DHCP, AP Wi-Fi \& Serveur IoT \\
+PC-Broker-MQTT & PC-PT & WMP300N & Broker MQTT (1883) + Client de supervision \\
+Laptop-Client-MQTT & Laptop-PT & WPC300N & Client MQTT de test \\
+Lampe, Porte, Ventilateur & Home IoT & PT-IOT-NM-1W & Actionneurs domestiques \\
+Climatiseur & AC & PT-IOT-NM-1W & Climatisation pilotée par seuils \\
+Detecteur-Fumee, Sirene & Home IoT & PT-IOT-NM-1W & Détection incendie et alarme \\
+Capteur-Temp & Temperature Monitor & PT-IOT-NM-1W & Mesure thermique pour les conditions IoT \\
+\bottomrule
+\end{tabular}
+\caption{Inventaire des équipements de la topologie Smart Home.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig1_topologie.png}
+\caption{Topologie complète de la Smart Home connectée en Wi-Fi.}
+\end{figure}
+
+\section{Configuration réseau (Wi-Fi, IPv4 et DHCP)}
+\begin{itemize}
+  \item \textbf{Home-Gateway} : \texttt{192.168.25.1/24}, SSID \texttt{SmartHome}, sécurité \texttt{WPA2-PSK / AES}, clé \texttt{Home@2026}, DHCP activé à partir de \texttt{.101}.
+  \item \textbf{PC-Broker-MQTT} : IP statique \texttt{192.168.25.100/24}, passerelle \texttt{192.168.25.1}, carte Wi-Fi \texttt{WMP300N}.
+  \item \textbf{Connectivité} : vérification par \texttt{ipconfig} et \texttt{ping 192.168.25.1} (4/4 reçus, 0\% perte).
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/fig2_gateway_wifi.png}
+\includegraphics[width=0.48\textwidth]{figures/fig3_pc_wifi_ip.png}
+\caption{Configuration Wi-Fi de la Home Gateway (gauche) et de PC-Broker-MQTT (droite).}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/fig4_ip_ping.png}
+\caption{Vérification \texttt{ipconfig} et \texttt{ping 192.168.25.1} depuis PC-Broker-MQTT.}
+\end{figure}
+
+\section{Enregistrement, supervision et règles IoT}
+Tous les objets IoT ont été enregistrés vers \texttt{Home Gateway} et vérifiés sur \texttt{http://192.168.25.1} (\texttt{admin/admin}). Les quatre conditions suivantes ont été créées et activées :
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Nom} & \textbf{Condition} & \textbf{Action} \\
+\midrule
+\texttt{Fumee\_ON} & \texttt{Detecteur-Fumee Alarm is true} & \texttt{Set Sirene On to true} \\
+\texttt{Fumee\_OFF} & \texttt{Detecteur-Fumee Alarm is false} & \texttt{Set Sirene On to false} \\
+\texttt{Temp\_Haute} & \texttt{Capteur-Temp Temperature > 25.0 °C} & \texttt{Set Climatiseur On to true} \\
+\texttt{Temp\_Basse} & \texttt{Capteur-Temp Temperature < 22.0 °C} & \texttt{Set Climatiseur On to false} \\
+\bottomrule
+\end{tabular}
+\caption{Règles d'automatisation créées dans l'interface IoT.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/fig5_iot_dashboard.png}
+\includegraphics[width=0.48\textwidth]{figures/fig6_iot_conditions.png}
+\caption{Supervision des objets IoT (gauche) et règles conditionnelles actives (droite).}
+\end{figure}
+
+\section{Broker MQTT et tests Publish / Subscribe}
+Le Broker MQTT a été installé et démarré sur \texttt{192.168.25.100:1883} avec l'utilisateur autorisé \texttt{amina / Home@2026}.
+\begin{enumerate}
+  \item \textbf{Commandes (PC $\rightarrow$ Laptop)} : publication sur \texttt{maison/lampe/cmd} (\texttt{ON}), \texttt{maison/porte/cmd} (\texttt{OPEN}) et \texttt{maison/sirene/cmd} (\texttt{ON}) avec réception confirmée.
+  \item \textbf{Inversion des rôles (Laptop $\rightarrow$ PC)} : publication sur \texttt{maison/fumee/etat} (\texttt{DANGER} puis \texttt{NORMAL}) reçue sur le PC de supervision.
+  \item \textbf{Abonnement générique (\texttt{maison/\#})} : réception automatique de \texttt{maison/ventilateur/cmd = ON} et \texttt{maison/climatisation/cmd = ON} sans abonnement individuel.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/fig7_mqtt_broker.png}
+\caption{Broker MQTT actif avec utilisateur autorisé \texttt{amina}.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig8_mqtt_cmd.png}
+\caption{Test 1 : Publication de commandes MQTT (PC $\rightarrow$ Laptop).}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig9_mqtt_etat.png}
+\caption{Test 2 : Publication d'état \texttt{maison/fumee/etat} (Laptop $\rightarrow$ PC).}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig10_mqtt_wildcard.png}
+\caption{Test 3 : Abonnement générique \texttt{maison/\#} validé.}
+\end{figure}
+
+\section{Analyse sécurité et conclusion}
+Le réseau sans fil est protégé par WPA2-PSK/AES et l'accès au Broker MQTT requiert une authentification. En environnement de production, le protocole MQTT sur le port TCP 1883 devra impérativement être encapsulé dans TLS (\textbf{MQTTS sur le port 8883}) avec certificats X.509 et ACL par topic afin d'éviter la transmission en clair des identifiants et des commandes.
+
+\end{document}
